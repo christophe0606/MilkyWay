@@ -1,12 +1,62 @@
+import argparse
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Génère une vue de dessus simplifiée de la Voie lactée."
+    )
+    parser.add_argument(
+        "-o", "--output",
+        default="voie_lactee_personnalisable.pdf",
+        help="Fichier de sortie, PDF ou image selon l'extension.",
+    )
+    parser.add_argument(
+        "--no-object-labels",
+        "--no-labels",
+        "--sans-labels-objets",
+        action="store_true",
+        help="Masque les labels des nébuleuses et des étoiles, mais garde le label du Soleil.",
+    )
+    parser.add_argument(
+        "--show-star-labels",
+        action="store_true",
+        help="Affiche les labels des étoiles brillantes.",
+    )
+    parser.add_argument(
+        "--solar-neighborhood",
+        "--local",
+        "--voisinage-solaire",
+        action="store_true",
+        help="Affiche seulement l'environnement autour du Soleil avec les principales étoiles visibles à l'oeil nu.",
+    )
+    parser.add_argument(
+        "--local-zoom",
+        "--zoom-local",
+        choices=("normal", "close"),
+        default="normal",
+        help="Niveau de zoom pour la vue locale : normal ou close pour les étoiles très proches.",
+    )
+    parser.add_argument(
+        "--local-close",
+        "--voisinage-solaire-proche",
+        action="store_true",
+        help="Raccourci pour --solar-neighborhood --local-zoom close.",
+    )
+    return parser.parse_args()
+
+
+args = parse_args()
+
+OUT = args.output
+
+# Options
+LOCAL_ZOOM_LEVEL = "close" if args.local_close else args.local_zoom
+ZOOM_LOCAL = args.solar_neighborhood or args.local_close
+SHOW_STAR_LABELS = (args.show_star_labels or LOCAL_ZOOM_LEVEL == "close") and not args.no_object_labels
+SHOW_NEBULA_LABELS = not args.no_object_labels
+
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle
-
-OUT = "voie_lactee_personnalisable.pdf"
-
-# Options
-ZOOM_LOCAL = False          # True = zoom autour du Soleil
-SHOW_STAR_LABELS = False     # False = pas de labels d'étoiles
 
 # Échelle : 1 unité = 1 kly = 1000 années-lumière
 R_DISK = 50
@@ -21,11 +71,14 @@ ax.set_aspect("equal")
 sun = np.array([0.0, R_SUN])
 
 if ZOOM_LOCAL:
-    # Rayon du zoom en kly
-    zoom = 1.2   # 1.2 kly = 1200 al
-    ax.set_xlim(sun[0] - zoom, sun[0] + zoom)
-    ax.set_ylim(sun[1] - zoom, sun[1] + zoom)
-    ax.set_title("Voisinage solaire — étoiles brillantes visibles à l'œil nu")
+    # Rayon du zoom en kly : 1 kly = 1000 années-lumière.
+    local_zoom_radius = 0.12 if LOCAL_ZOOM_LEVEL == "close" else 1.2
+    ax.set_xlim(sun[0] - local_zoom_radius, sun[0] + local_zoom_radius)
+    ax.set_ylim(sun[1] - local_zoom_radius, sun[1] + local_zoom_radius)
+    if LOCAL_ZOOM_LEVEL == "close":
+        ax.set_title("Voisinage solaire proche — étoiles brillantes visibles à l'œil nu")
+    else:
+        ax.set_title("Voisinage solaire — étoiles brillantes visibles à l'œil nu")
 else:
     ax.set_xlim(-55, 55)
     ax.set_ylim(-55, 55)
@@ -104,7 +157,10 @@ if not ZOOM_LOCAL:
 
 # Soleil
 ax.scatter(*sun, s=100, marker="*", label="Soleil")
-ax.text(sun[0] + 0.08, sun[1] + 0.08, "Soleil", fontsize=9)
+if ZOOM_LOCAL and LOCAL_ZOOM_LEVEL == "close":
+    ax.annotate("Soleil", xy=sun, xytext=(16, 14), textcoords="offset points", fontsize=9)
+else:
+    ax.text(sun[0] + 0.08, sun[1] + 0.08, "Soleil", fontsize=9)
 
 def galactic_to_top_view(l_deg, b_deg, dist_kly):
     """
@@ -146,12 +202,38 @@ bright_stars = [
     ("Pollux",          0.034,  192.23,  23.28),
 ]
 
+close_label_offsets = {
+    "Sirius": (-55, -12),
+    "Alpha Centauri": (22, -34),
+    "Arcturus": (-48, 18),
+    "Vega": (26, 34),
+    "Capella": (-50, -22),
+    "Procyon": (-60, -2),
+    "Altair": (28, 14),
+    "Aldebaran": (22, 8),
+    "Pollux": (-52, 20),
+}
+
 for name, dist_kly, l_deg, b_deg in bright_stars:
+    if ZOOM_LOCAL and LOCAL_ZOOM_LEVEL == "close" and dist_kly > local_zoom_radius:
+        continue
+
     pos = galactic_to_top_view(l_deg, b_deg, dist_kly)
     ax.scatter(*pos, s=18)
 
     if SHOW_STAR_LABELS:
-        ax.text(pos[0] + 0.015, pos[1] + 0.015, name, fontsize=7)
+        if ZOOM_LOCAL and LOCAL_ZOOM_LEVEL == "close":
+            offset = close_label_offsets.get(name, (8, 8))
+            ax.annotate(
+                name,
+                xy=pos,
+                xytext=offset,
+                textcoords="offset points",
+                fontsize=7,
+                arrowprops={"arrowstyle": "-", "linewidth": 0.5, "alpha": 0.45},
+            )
+        else:
+            ax.text(pos[0] + 0.015, pos[1] + 0.015, name, fontsize=7)
 
 # Nébuleuses schématiques, seulement hors zoom
 if not ZOOM_LOCAL:
@@ -169,7 +251,8 @@ if not ZOOM_LOCAL:
     for name, dist_kly, l_deg, b_deg, arm_name in nebulae:
         pos = galactic_to_top_view(l_deg, b_deg, dist_kly)
         ax.scatter(*pos, s=35, marker="o")
-        ax.text(pos[0] + 0.5, pos[1], name, fontsize=7)
+        if SHOW_NEBULA_LABELS:
+            ax.text(pos[0] + 0.5, pos[1], name, fontsize=7)
 
     ax.plot([0, sun[0]], [0, sun[1]], linestyle="--", linewidth=0.8)
     ax.text(-12, 13, "Distance Soleil-centre\n~26–27 kly", fontsize=8)
@@ -178,10 +261,16 @@ ax.grid(True, alpha=0.25)
 ax.legend(loc="lower right")
 
 if ZOOM_LOCAL:
-    note = (
-        "Zoom local : positions projetées dans le plan galactique à partir de l, b et distance. "
-        "Les étoiles hors du plan sont ramenées par cos(b)."
-    )
+    if LOCAL_ZOOM_LEVEL == "close":
+        note = (
+            "Zoom local proche : rayon 0.12 kly, soit 120 années-lumière. "
+            "Positions projetées dans le plan galactique à partir de l, b et distance."
+        )
+    else:
+        note = (
+            "Zoom local : positions projetées dans le plan galactique à partir de l, b et distance. "
+            "Les étoiles hors du plan sont ramenées par cos(b)."
+        )
 else:
     note = (
         "Schéma pédagogique : les bras de la Voie lactée sont incertains. "
@@ -192,4 +281,4 @@ fig.text(0.5, 0.02, note, ha="center", fontsize=8)
 
 plt.tight_layout(rect=[0, 0.04, 1, 1])
 plt.savefig(OUT)
-print(f"PDF écrit : {OUT}")
+print(f"Fichier écrit : {OUT}")
