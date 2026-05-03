@@ -124,7 +124,8 @@ elif LOCAL_ZOOM_LEVEL == "nebulae":
 def draw_local_spiral_arm(name, y_at_sun, slope=0.18, width=ARM_WIDTH,
                           label_t=0.62, inner_radius=4.5,
                           outer_radius=R_DISK, theta_ref=np.pi / 2,
-                          local_only=False, label_pos=None, show_label=True):
+                          local_only=False, label_pos=None, show_label=True,
+                          label_anchor_t=None, label_with_arrow=True):
     """
     Dessine un bras sous forme de spirale logarithmique contrainte localement.
 
@@ -165,7 +166,20 @@ def draw_local_spiral_arm(name, y_at_sun, slope=0.18, width=ARM_WIDTH,
         if label_pos is None:
             i = int(label_t * (len(x) - 1))
             label_pos = (x[i], y[i])
-        ax.text(*label_pos, name, fontsize=9)
+        if label_with_arrow:
+            anchor_t = label_t if label_anchor_t is None else label_anchor_t
+            anchor_i = int(anchor_t * (len(x) - 1))
+            ax.annotate(
+                name,
+                xy=(x[anchor_i], y[anchor_i]),
+                xytext=label_pos,
+                textcoords="data",
+                fontsize=9,
+                arrowprops={"arrowstyle": "-", "linewidth": 0.7, "alpha": 0.65},
+                bbox={"facecolor": "white", "alpha": 0.55, "edgecolor": "none", "pad": 1.0},
+            )
+        else:
+            ax.text(*label_pos, name, fontsize=9)
     return x, y
 
 
@@ -177,22 +191,25 @@ def draw_spiral_arms(local_nebulae_view=False):
     #   logarithmiques jusqu'au bulbe pour donner une structure galactique.
     if local_nebulae_view:
         draw_local_spiral_arm("Bras de Persée", R_SUN + 6.0, slope=0.18,
-                              label_pos=(1.0, 32.2))
+                              label_pos=(1.3, 32.45), label_with_arrow=False)
         draw_local_spiral_arm("Bras local d'Orion\n(éperon)", R_SUN, slope=0.18,
-                              width=2.2, local_only=True, label_pos=(-2.6, 28.0))
+                              width=2.2, local_only=True, label_pos=(-2.8, 28.1),
+                              label_with_arrow=False)
         draw_local_spiral_arm("Bras Sagittaire-Carène", R_SUN - 6.0, slope=0.21,
-                              label_pos=(-2.7, 20.7))
+                              label_pos=(-2.7, 20.7), label_with_arrow=False)
         draw_local_spiral_arm("Bras Scutum-Centaurus", R_SUN - 13.0, slope=0.23,
-                              label_pos=(-1.8, 19.0), show_label=False)
+                              label_pos=(-1.8, 19.0), show_label=False,
+                              label_with_arrow=False)
     else:
         draw_local_spiral_arm("Bras de Persée", R_SUN + 6.0, slope=0.18,
-                              label_pos=(14, -6))
+                              label_pos=(20, -8), label_anchor_t=0.48)
         draw_local_spiral_arm("Bras local d'Orion\n(éperon entre bras)", R_SUN, slope=0.18,
-                              width=2.2, local_only=True, label_pos=(-2, 30))
+                              width=2.2, local_only=True, label_pos=(-18, 35),
+                              label_anchor_t=0.50)
         draw_local_spiral_arm("Bras Sagittaire-Carène\nvers Scutum", R_SUN - 6.0, slope=0.21,
-                              label_pos=(-14, -3))
+                              label_pos=(-24, -1), label_anchor_t=0.36)
         draw_local_spiral_arm("Bras Scutum-Centaurus", R_SUN - 13.0, slope=0.23,
-                              label_pos=(0, 13))
+                              label_pos=(5, 13), label_anchor_t=0.46)
 
 
 if not ZOOM_LOCAL or LOCAL_ZOOM_LEVEL == "nebulae":
@@ -283,20 +300,42 @@ for name, dist_kly, l_deg, b_deg in bright_stars:
 # Format : nom, distance en kly, longitude galactique l, latitude galactique b, bras associé.
 nebulae = [
     ("M42 Orion", 1.34, 209.0, -19.4, "Bras local d'Orion"),
+    ("NGC 1499 California", 1.0, 160.6, -12.1, "Bras local d'Orion"),
+    ("IC 405 Flaming Star", 1.5, 171.9, -2.2, "Bras local d'Orion"),
+    ("Abell 21 Medusa", 1.5, 205.1, 14.2, "Bras local d'Orion"),
+    ("B33 Horsehead", 1.5, 207.0, -16.8, "Bras local d'Orion"),
+    ("NGC 2264 Christmas Tree", 2.5, 203.0, 2.2, "Bras local d'Orion"),
+    ("M45 Pleiades", 0.445, 166.6, -23.5, "Bras local d'Orion"),
+    ("NGC 2174 Monkey Head", 6.4, 189.9, 0.5, "Bras local d'Orion"),
+    ("M1 Crab", 6.5, 184.6, -5.8, "Bras local d'Orion"),
     ("M8 Lagune", 4.1, 6.0, -1.3, "Bras Sagittaire-Carène"),
     ("M20 Trifide", 5.2, 7.0, -0.3, "Bras Sagittaire-Carène / Scutum"),
     ("M16 Aigle", 5.7, 17.0, 0.8, "Bras Sagittaire-Carène / Scutum"),
     ("M17 Oméga", 5.5, 15.1, -0.7, "Bras Sagittaire-Carène / Scutum"),
     ("NGC 7000 Amérique du Nord", 2.6, 84.6, -0.8, "Bras local d'Orion"),
+    ("IC 443 Jellyfish", 5.0, 188.8, 3.1, "Bras local d'Orion"),
+    ("NGC 2237 Rosette", 5.0, 206.5, -1.6, "Bras local d'Orion"),
+    ("NGC 6960 Veil", 2.1, 73.7, -8.5, "Bras local d'Orion"),
 ]
 
 nebula_label_offsets = {
-    "M42 Orion": (-42, -18),
+    "M42 Orion": (-66, -34),
+    "NGC 1499 California": (48, 18),
+    "IC 405 Flaming Star": (36, 36),
+    "Abell 21 Medusa": (-96, 34),
+    "B33 Horsehead": (-104, -6),
+    "NGC 2264 Christmas Tree": (-128, 28),
+    "M45 Pleiades": (-6, -64),
+    "NGC 2174 Monkey Head": (14, -34),
+    "M1 Crab": (12, 18),
     "M8 Lagune": (12, 14),
     "M20 Trifide": (18, -14),
     "M16 Aigle": (16, 18),
     "M17 Oméga": (20, -24),
-    "NGC 7000 Amérique du Nord": (12, 10),
+    "NGC 7000 Amérique du Nord": (38, 22),
+    "IC 443 Jellyfish": (18, -4),
+    "NGC 2237 Rosette": (-118, 20),
+    "NGC 6960 Veil": (22, -20),
 }
 
 if not ZOOM_LOCAL or LOCAL_ZOOM_LEVEL == "nebulae":
@@ -314,7 +353,8 @@ if not ZOOM_LOCAL or LOCAL_ZOOM_LEVEL == "nebulae":
                     xy=pos,
                     xytext=offset,
                     textcoords="offset points",
-                    fontsize=8,
+                    fontsize=7,
+                    bbox={"facecolor": "white", "alpha": 0.7, "edgecolor": "none", "pad": 1.0},
                     arrowprops={"arrowstyle": "-", "linewidth": 0.5, "alpha": 0.45},
                 )
             else:
