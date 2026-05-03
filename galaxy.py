@@ -124,7 +124,7 @@ elif LOCAL_ZOOM_LEVEL == "nebulae":
 def draw_local_spiral_arm(name, y_at_sun, slope=0.18, width=ARM_WIDTH,
                           label_t=0.62, inner_radius=4.5,
                           outer_radius=R_DISK, theta_ref=np.pi / 2,
-                          local_only=False, label_pos=None):
+                          local_only=False, label_pos=None, show_label=True):
     """
     Dessine un bras sous forme de spirale logarithmique contrainte localement.
 
@@ -161,26 +161,42 @@ def draw_local_spiral_arm(name, y_at_sun, slope=0.18, width=ARM_WIDTH,
     ax.plot(x, y, linewidth=width, alpha=0.35)
     ax.plot(x, y, linewidth=1.0, alpha=0.9)
 
-    if label_pos is None:
-        i = int(label_t * (len(x) - 1))
-        label_pos = (x[i], y[i])
-    ax.text(*label_pos, name, fontsize=9)
+    if show_label:
+        if label_pos is None:
+            i = int(label_t * (len(x) - 1))
+            label_pos = (x[i], y[i])
+        ax.text(*label_pos, name, fontsize=9)
     return x, y
 
-if not ZOOM_LOCAL:
+
+def draw_spiral_arms(local_nebulae_view=False):
     # Géométrie locale autour du Soleil :
     # - Persée est dessiné côté externe, environ 6 kly au-dessus du Soleil.
     # - Sagittaire-Carène est dessiné côté interne, environ 6 kly sous le Soleil.
     # - Ces contraintes locales sont ensuite prolongées par des spirales
     #   logarithmiques jusqu'au bulbe pour donner une structure galactique.
-    draw_local_spiral_arm("Bras de Persée", R_SUN + 6.0, slope=0.18,
-                          label_pos=(14, -6))
-    draw_local_spiral_arm("Bras local d'Orion\n(éperon entre bras)", R_SUN, slope=0.18,
-                          width=2.2, local_only=True, label_pos=(-2, 30))
-    draw_local_spiral_arm("Bras Sagittaire-Carène\nvers Scutum", R_SUN - 6.0, slope=0.21,
-                          label_pos=(-14, -3))
-    draw_local_spiral_arm("Bras Scutum-Centaurus", R_SUN - 13.0, slope=0.23,
-                          label_pos=(0, 13))
+    if local_nebulae_view:
+        draw_local_spiral_arm("Bras de Persée", R_SUN + 6.0, slope=0.18,
+                              label_pos=(1.0, 32.2))
+        draw_local_spiral_arm("Bras local d'Orion\n(éperon)", R_SUN, slope=0.18,
+                              width=2.2, local_only=True, label_pos=(-2.6, 28.0))
+        draw_local_spiral_arm("Bras Sagittaire-Carène", R_SUN - 6.0, slope=0.21,
+                              label_pos=(-2.7, 20.7))
+        draw_local_spiral_arm("Bras Scutum-Centaurus", R_SUN - 13.0, slope=0.23,
+                              label_pos=(-1.8, 19.0), show_label=False)
+    else:
+        draw_local_spiral_arm("Bras de Persée", R_SUN + 6.0, slope=0.18,
+                              label_pos=(14, -6))
+        draw_local_spiral_arm("Bras local d'Orion\n(éperon entre bras)", R_SUN, slope=0.18,
+                              width=2.2, local_only=True, label_pos=(-2, 30))
+        draw_local_spiral_arm("Bras Sagittaire-Carène\nvers Scutum", R_SUN - 6.0, slope=0.21,
+                              label_pos=(-14, -3))
+        draw_local_spiral_arm("Bras Scutum-Centaurus", R_SUN - 13.0, slope=0.23,
+                              label_pos=(0, 13))
+
+
+if not ZOOM_LOCAL or LOCAL_ZOOM_LEVEL == "nebulae":
+    draw_spiral_arms(local_nebulae_view=ZOOM_LOCAL and LOCAL_ZOOM_LEVEL == "nebulae")
 
 
 # Soleil
