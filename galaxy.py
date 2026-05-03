@@ -296,6 +296,24 @@ for name, dist_kly, l_deg, b_deg in bright_stars:
         else:
             ax.text(pos[0] + 0.015, pos[1] + 0.015, name, fontsize=7)
 
+local_star_objects = [
+    ("M45 Pleiades", 0.445, 166.6, -23.5),
+]
+
+for name, dist_kly, l_deg, b_deg in local_star_objects:
+    if not ZOOM_LOCAL or LOCAL_ZOOM_LEVEL == "close":
+        continue
+    if dist_kly > local_zoom_radius:
+        continue
+
+    pos = galactic_to_top_view(l_deg, b_deg, dist_kly)
+    ax.scatter(*pos, s=45, marker="D")
+
+    if not args.no_object_labels:
+        if LOCAL_ZOOM_LEVEL == "nebulae":
+            continue
+        ax.text(pos[0] - 0.25, pos[1] - 0.03, name, fontsize=7)
+
 # Positions projetées à partir de coordonnées galactiques approximatives.
 # Format : nom, distance en kly, longitude galactique l, latitude galactique b, bras associé.
 nebulae = [
