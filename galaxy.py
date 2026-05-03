@@ -31,15 +31,21 @@ def parse_args():
     parser.add_argument(
         "--local-zoom",
         "--zoom-local",
-        choices=("normal", "close"),
+        choices=("normal", "close", "nebulae"),
         default="normal",
-        help="Niveau de zoom pour la vue locale : normal ou close pour les étoiles très proches.",
+        help="Niveau de zoom pour la vue locale : normal, close pour les étoiles proches, ou nebulae.",
     )
     parser.add_argument(
         "--local-close",
         "--voisinage-solaire-proche",
         action="store_true",
         help="Raccourci pour --solar-neighborhood --local-zoom close.",
+    )
+    parser.add_argument(
+        "--local-nebulae",
+        "--voisinage-nebuleuses",
+        action="store_true",
+        help="Raccourci pour --solar-neighborhood --local-zoom nebulae.",
     )
     return parser.parse_args()
 
@@ -49,8 +55,19 @@ args = parse_args()
 OUT = args.output
 
 # Options
-LOCAL_ZOOM_LEVEL = "close" if args.local_close else args.local_zoom
-ZOOM_LOCAL = args.solar_neighborhood or args.local_close
+if args.local_close:
+    LOCAL_ZOOM_LEVEL = "close"
+elif args.local_nebulae:
+    LOCAL_ZOOM_LEVEL = "nebulae"
+else:
+    LOCAL_ZOOM_LEVEL = args.local_zoom
+
+ZOOM_LOCAL = (
+    args.solar_neighborhood
+    or args.local_close
+    or args.local_nebulae
+    or args.local_zoom != "normal"
+)
 SHOW_STAR_LABELS = (args.show_star_labels or LOCAL_ZOOM_LEVEL == "close") and not args.no_object_labels
 SHOW_NEBULA_LABELS = not args.no_object_labels
 
@@ -72,11 +89,18 @@ sun = np.array([0.0, R_SUN])
 
 if ZOOM_LOCAL:
     # Rayon du zoom en kly : 1 kly = 1000 années-lumière.
-    local_zoom_radius = 0.12 if LOCAL_ZOOM_LEVEL == "close" else 1.2
+    local_zoom_radii = {
+        "close": 0.12,
+        "normal": 1.2,
+        "nebulae": 8.0,
+    }
+    local_zoom_radius = local_zoom_radii[LOCAL_ZOOM_LEVEL]
     ax.set_xlim(sun[0] - local_zoom_radius, sun[0] + local_zoom_radius)
     ax.set_ylim(sun[1] - local_zoom_radius, sun[1] + local_zoom_radius)
     if LOCAL_ZOOM_LEVEL == "close":
         ax.set_title("Voisinage solaire proche — étoiles brillantes visibles à l'œil nu")
+    elif LOCAL_ZOOM_LEVEL == "nebulae":
+        ax.set_title("Voisinage solaire étendu — principales nébuleuses")
     else:
         ax.set_title("Voisinage solaire — étoiles brillantes visibles à l'œil nu")
 else:
@@ -92,6 +116,10 @@ if not ZOOM_LOCAL:
     ax.add_patch(Circle((0, 0), R_DISK, fill=False, linewidth=1.2))
     ax.add_patch(Circle((0, 0), 4, fill=False, linewidth=1.0))
     ax.text(2, 2, "Bulbe / centre", fontsize=9)
+elif LOCAL_ZOOM_LEVEL == "nebulae":
+    for radius in (2, 4, 6, 8):
+        ax.add_patch(Circle(sun, radius, fill=False, linewidth=0.6, alpha=0.18))
+        ax.text(sun[0] + radius, sun[1] + 0.1, f"{radius} kly", fontsize=7, alpha=0.55)
 
 def draw_local_spiral_arm(name, y_at_sun, slope=0.18, width=ARM_WIDTH,
                           label_t=0.62, inner_radius=4.5,
@@ -235,25 +263,48 @@ for name, dist_kly, l_deg, b_deg in bright_stars:
         else:
             ax.text(pos[0] + 0.015, pos[1] + 0.015, name, fontsize=7)
 
-# Nébuleuses schématiques, seulement hors zoom
-if not ZOOM_LOCAL:
-    # Positions projetées à partir de coordonnées galactiques approximatives.
-    # Format : nom, distance en kly, longitude galactique l, latitude galactique b, bras associé.
-    nebulae = [
-        ("M42 Orion", 1.34, 209.0, -19.4, "Bras local d'Orion"),
-        ("M8 Lagune", 4.1, 6.0, -1.3, "Bras Sagittaire-Carène"),
-        ("M20 Trifide", 5.2, 7.0, -0.3, "Bras Sagittaire-Carène / Scutum"),
-        ("M16 Aigle", 5.7, 17.0, 0.8, "Bras Sagittaire-Carène / Scutum"),
-        ("M17 Oméga", 5.5, 15.1, -0.7, "Bras Sagittaire-Carène / Scutum"),
-        ("NGC 7000 Amérique du Nord", 2.6, 84.6, -0.8, "Bras local d'Orion"),
-    ]
+# Positions projetées à partir de coordonnées galactiques approximatives.
+# Format : nom, distance en kly, longitude galactique l, latitude galactique b, bras associé.
+nebulae = [
+    ("M42 Orion", 1.34, 209.0, -19.4, "Bras local d'Orion"),
+    ("M8 Lagune", 4.1, 6.0, -1.3, "Bras Sagittaire-Carène"),
+    ("M20 Trifide", 5.2, 7.0, -0.3, "Bras Sagittaire-Carène / Scutum"),
+    ("M16 Aigle", 5.7, 17.0, 0.8, "Bras Sagittaire-Carène / Scutum"),
+    ("M17 Oméga", 5.5, 15.1, -0.7, "Bras Sagittaire-Carène / Scutum"),
+    ("NGC 7000 Amérique du Nord", 2.6, 84.6, -0.8, "Bras local d'Orion"),
+]
 
+nebula_label_offsets = {
+    "M42 Orion": (-42, -18),
+    "M8 Lagune": (12, 14),
+    "M20 Trifide": (18, -14),
+    "M16 Aigle": (16, 18),
+    "M17 Oméga": (20, -24),
+    "NGC 7000 Amérique du Nord": (12, 10),
+}
+
+if not ZOOM_LOCAL or LOCAL_ZOOM_LEVEL == "nebulae":
     for name, dist_kly, l_deg, b_deg, arm_name in nebulae:
+        if ZOOM_LOCAL and dist_kly > local_zoom_radius:
+            continue
+
         pos = galactic_to_top_view(l_deg, b_deg, dist_kly)
         ax.scatter(*pos, s=35, marker="o")
         if SHOW_NEBULA_LABELS:
-            ax.text(pos[0] + 0.5, pos[1], name, fontsize=7)
+            if ZOOM_LOCAL and LOCAL_ZOOM_LEVEL == "nebulae":
+                offset = nebula_label_offsets.get(name, (8, 8))
+                ax.annotate(
+                    name,
+                    xy=pos,
+                    xytext=offset,
+                    textcoords="offset points",
+                    fontsize=8,
+                    arrowprops={"arrowstyle": "-", "linewidth": 0.5, "alpha": 0.45},
+                )
+            else:
+                ax.text(pos[0] + 0.5, pos[1], name, fontsize=7)
 
+if not ZOOM_LOCAL:
     ax.plot([0, sun[0]], [0, sun[1]], linestyle="--", linewidth=0.8)
     ax.text(-12, 13, "Distance Soleil-centre\n~26–27 kly", fontsize=8)
 
@@ -265,6 +316,11 @@ if ZOOM_LOCAL:
         note = (
             "Zoom local proche : rayon 0.12 kly, soit 120 années-lumière. "
             "Positions projetées dans le plan galactique à partir de l, b et distance."
+        )
+    elif LOCAL_ZOOM_LEVEL == "nebulae":
+        note = (
+            "Zoom nébuleuses : rayon 8 kly autour du Soleil. "
+            "Cercles indicatifs centrés sur le Soleil, positions projetées depuis l, b et distance."
         )
     else:
         note = (
